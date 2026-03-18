@@ -1,0 +1,25 @@
+# Virtual environments
+venv/
+venv312/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Generated subtitles
+*.srt
+
+# Sample/test videos
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+
+# Whisper model cache
+~/.cache/whisper/
+
+# macOS
+.DS_Store
