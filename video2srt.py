@@ -16,7 +16,7 @@ def process_single(video_path: str, args, anthropic_client=None) -> str:
     """Process a single video file and return the output SRT path."""
     from audio import extract_audio
     from transcribe import transcribe
-    from srt import write_srt
+    from srt import write_srt, SrtWriter
     from batch import resolve_output_path
 
     # Resolve output path
@@ -25,15 +25,28 @@ def process_single(video_path: str, args, anthropic_client=None) -> str:
     else:
         output_path = resolve_output_path(video_path, args.output if args.output else None)
 
+    needs_llm = args.optimize or args.translate
+
     print(f"  Extracting audio from {os.path.basename(video_path)}...")
     with extract_audio(video_path) as wav_path:
         print(f"  Transcribing with Whisper ({args.model})...")
-        segments = transcribe(
+        seg_gen = transcribe(
             wav_path,
             model_name=args.model,
             language=args.language,
             verbose=args.verbose,
         )
+
+        if needs_llm:
+            # LLM rewrites all text — buffer everything first
+            segments = list(seg_gen)
+        else:
+            # No post-processing: write to disk incrementally as segments arrive
+            segments = []
+            with SrtWriter(output_path) as writer:
+                for seg in seg_gen:
+                    writer.write(seg)
+                    segments.append(seg)
 
     print(f"  Transcribed {len(segments)} segments.")
 
@@ -47,7 +60,9 @@ def process_single(video_path: str, args, anthropic_client=None) -> str:
         from llm import translate_segments
         segments = translate_segments(segments, args.translate, anthropic_client, args.claude_model)
 
-    write_srt(segments, output_path)
+    if needs_llm:
+        write_srt(segments, output_path)
+
     print(f"  Wrote: {output_path}")
     return output_path
 
